@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- ===================== CARDS DE RESUMO ===================== -->
+<div class="row mb-4 text-center">
+  <div class="col-md-3 mb-3">
+    <div class="card p-3 shadow-sm">
+      <h6 class="text-muted mb-1">Total de Clientes</h6>
+      <h4 class="fw-bold">{{ total_clientes }}</h4>
+    </div>
+  </div>
+  <div class="col-md-3 mb-3">
+    <div class="card p-3 shadow-sm">
+      <h6 class="text-muted mb-1">Total Vendido</h6>
+      <h4 class="fw-bold text-primary">
+        R$ {{ "%.2f"|format(total_vendido) }}
+      </h4>
+    </div>
+  </div>
+  <div class="col-md-3 mb-3">
+    <div class="card p-3 shadow-sm">
+      <h6 class="text-muted mb-1">Total Pago</h6>
+      <h4 class="fw-bold text-success">
+        R$ {{ "%.2f"|format(total_pago) }}
+      </h4>
+    </div>
+  </div>
+  <div class="col-md-3 mb-3">
+    <div class="card p-3 shadow-sm">
+      <h6 class="text-muted mb-1">Saldo em Aberto</h6>
+      <h4 class="fw-bold text-danger">
+        R$ {{ "%.2f"|format(total_devedor) }}
+      </h4>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== RESUMO DE CLIENTES ===================== -->
+<div class="card mb-4 shadow-sm">
+  <div class="card-body">
+    <h4 class="mb-3">📋 Resumo de Clientes</h4>
+
+    <!-- Pesquisa + Desfazer -->
+    <form method="post" action="/desfazer" class="mb-3">
+      <input
+        type="text"
+        id="search"
+        class="form-control mb-2"
+        placeholder="🔍 Buscar cliente por nome..."
+      >
+      <button type="submit" class="btn btn-outline-danger btn-sm">
+        ↩️ Desfazer última ação
+      </button>
+    </form>
+
+    <!-- Tabela -->
+    <div class="table-responsive">
+      <table class="table table-hover align-middle text-center" id="tabelaClientes">
+        <thead class="table-dark">
+          <tr>
+            <th>Cliente</th>
+            <th>Total Comprado</th>
+            <th>Total Pago</th>
+            <th>Saldo Devedor</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in dados %}
+          <tr>
+            <td>{{ c[1] }}</td>
+            <td>R$ {{ "%.2f"|format(c[2]) }}</td>
+            <td>R$ {{ "%.2f"|format(c[3]) }}</td>
+            <td class="{% if c[4] > 0 %}text-danger{% else %}text-success{% endif %}">
+              R$ {{ "%.2f"|format(c[4]) }}
+            </td>
+            <td>
+              <div class="d-flex justify-content-center flex-wrap gap-1">
+                <a href="/lancar/{{ c[0] }}" class="btn btn-success btn-sm">
+                  ➕ Lançar
+                </a>
+
+                <form method="post" action="/pagamento/{{ c[0] }}">
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="valor_pago"
+                    class="form-control form-control-sm mb-1"
+                    placeholder="R$"
+                    required
+                  >
+                  <button class="btn btn-warning btn-sm w-100 text-dark">
+                    💵 Pagamento
+                  </button>
+                </form>
+
+                <a href="/excluir/{{ c[0] }}"
+                   class="btn btn-danger btn-sm"
+                   onclick="return confirm('Excluir cliente {{ c[1] }}?')">
+                  🗑️ Excluir
+                </a>
+
+                <a href="/cliente/{{ c[0] }}" class="btn btn-primary btn-sm">
+                  📜 Histórico
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <a href="/cliente" class="btn btn-success w-100 mt-3">
+      ➕ Adicionar Cliente
+    </a>
+  </div>
+</div>
+
+<!-- ===================== GRÁFICOS ===================== -->
+<div class="row">
+  <div class="col-md-6 mb-3">
+    <div class="card p-3 shadow-sm">
+      <h6>📊 Saldo Devedor por Cliente</h6>
+      <canvas id="chartSaldo"></canvas>
+    </div>
+  </div>
+  <div class="col-md-6 mb-3">
+    <div class="card p-3 shadow-sm">
+      <h6>💰 Total Comprado vs Pago</h6>
+      <canvas id="chartTotal"></canvas>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- FILTRO DE PESQUISA -->
+<script>
+  const input = document.getElementById("search");
+  const tabela = document.getElementById("tabelaClientes");
+
+  input.addEventListener("keyup", function () {
+    const termo = this.value.toLowerCase();
+    for (let linha of tabela.tBodies[0].rows) {
+      const nome = linha.cells[0].innerText.toLowerCase();
+      linha.style.display = nome.includes(termo) ? "" : "none";
+    }
+  });
+</script>
+
+<!-- GRÁFICOS -->
+<script>
+  new Chart(document.getElementById("chartSaldo"), {
+    type: "bar",
+    data: {
+      labels: {{ nomes | tojson }},
+      datasets: [{
+        label: "Saldo Devedor",
+        data: {{ saldos | tojson }},
+        backgroundColor: "rgba(220,53,69,0.7)"
+      }]
+    },
+    options: {
+      responsive: true,
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  new Chart(document.getElementById("chartTotal"), {
+    type: "pie",
+    data: {
+      labels: ["Total Comprado", "Total Pago"],
+      datasets: [{
+        data: [{{ total_vendido }}, {{ total_pago }}],
+        backgroundColor: ["#f1c40f", "#1abc9c"]
+      }]
+    },
+    options: { responsive: true }
+  });
+</script>
+{% endblock %}
